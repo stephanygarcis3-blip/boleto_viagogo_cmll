@@ -1,0 +1,342 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Mi Boleto - Viagogo</title>
+    <!-- Librería para generar el QR dinámicamente -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+    <style>
+        /* Paleta de colores Viagogo y reseteo móvil */
+        :root {
+            --viagogo-green: #489A12;
+            --viagogo-dark-green: #36730E;
+            --bg-dark: #1A1A1A;
+            --bg-light: #F4F4F4;
+            --text-dark: #333333;
+            --text-muted: #666666;
+            --blue-scan: #007AFF;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+            background-color: var(--bg-dark);
+            color: var(--text-dark);
+            display: flex;
+            justify-content: center;
+            align-items: flex-start;
+            min-height: 100vh;
+            overflow-x: hidden;
+        }
+
+        /* Contenedor principal a tamaño de pantalla móvil */
+        .ticket-container {
+            width: 100vw;
+            max-width: 450px;
+            background-color: var(--bg-light);
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        /* Encabezado estilo App */
+        .header {
+            background-color: white;
+            padding: 15px;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            border-bottom: 1px solid #E0E0E0;
+            font-weight: bold;
+        }
+
+        .header .close-btn {
+            font-size: 20px;
+            color: var(--text-dark);
+            cursor: pointer;
+        }
+
+        .header .title {
+            font-size: 16px;
+            color: var(--text-dark);
+        }
+
+        .header .logo {
+            font-size: 16px;
+            color: var(--viagogo-green);
+            font-weight: 900;
+            letter-spacing: -0.5px;
+        }
+
+        /* Cuerpo del Boleto */
+        .ticket-content {
+            padding: 20px;
+            flex-grow: 1;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+        }
+
+        /* Tarjeta Blanca Principal */
+        .ticket-card {
+            background: white;
+            border-radius: 16px;
+            width: 100%;
+            box-shadow: 0 4px 15px rgba(0,0,0,0.1);
+            overflow: hidden;
+            margin-bottom: 20px;
+        }
+
+        /* Franja verde superior de estatus */
+        .status-bar {
+            background-color: var(--viagogo-green);
+            color: white;
+            text-align: center;
+            padding: 8px;
+            font-size: 12px;
+            font-weight: 600;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        /* Detalles del Evento */
+        .event-details {
+            padding: 20px;
+            text-align: center;
+            border-bottom: 1px dashed #E0E0E0;
+        }
+
+        .event-title {
+            font-size: 20px;
+            font-weight: 800;
+            color: #000;
+            margin-bottom: 6px;
+        }
+
+        .event-venue {
+            font-size: 14px;
+            color: var(--text-muted);
+            font-weight: 500;
+            margin-bottom: 4px;
+        }
+
+        .event-date {
+            font-size: 14px;
+            color: var(--text-dark);
+            font-weight: 600;
+        }
+
+        /* Distribución de Asientos (Info Grid) */
+        .seating-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            padding: 15px 10px;
+            background-color: #FAFAFA;
+            border-bottom: 1px dashed #E0E0E0;
+            text-align: center;
+        }
+
+        .grid-item {
+            display: flex;
+            flex-direction: column;
+        }
+
+        .grid-label {
+            font-size: 11px;
+            color: var(--text-muted);
+            text-transform: uppercase;
+            margin-bottom: 4px;
+            font-weight: 600;
+        }
+
+        .grid-value {
+            font-size: 16px;
+            font-weight: 700;
+            color: #000;
+        }
+
+        /* Contenedor del QR y Barra de Escaneo */
+        .qr-section {
+            padding: 30px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+        }
+
+        .qr-wrapper {
+            position: relative;
+            padding: 10px;
+            background: white;
+            border: 1px solid #E0E0E0;
+            border-radius: 12px;
+            overflow: hidden; /* Mantiene la barra azul dentro del límite del QR */
+            width: 200px;
+            height: 200px;
+        }
+
+        /* Contenedor específico donde se dibuja el QR de la librería */
+        #qrcode img {
+            width: 100% !important;
+            height: 100% !important;
+        }
+
+        /* Animación de la barra azul de escaneo */
+        .scan-bar {
+            position: absolute;
+            left: 0;
+            width: 100%;
+            height: 4px;
+            background: var(--blue-scan);
+            box-shadow: 0 0 8px var(--blue-scan);
+            opacity: 0.8;
+            animation: scanAnimation 3s linear infinite;
+            z-index: 10;
+        }
+
+        @keyframes scanAnimation {
+            0% { top: 0%; }
+            50% { top: 100%; }
+            100% { top: 0%; }
+        }
+
+        /* Contador de actualización */
+        .timer-text {
+            font-size: 11px;
+            color: var(--text-muted);
+            margin-top: 12px;
+            font-weight: 500;
+        }
+
+        /* Footer / Información extra */
+        .ticket-footer {
+            text-align: center;
+            padding: 10px 20px;
+            font-size: 12px;
+            color: var(--text-muted);
+        }
+
+        .security-notice {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 5px;
+            margin-bottom: 5px;
+            color: var(--viagogo-green);
+            font-weight: 600;
+        }
+    </style>
+</head>
+<body>
+
+    <div class="ticket-container">
+        <!-- Header de la App -->
+        <div class="header">
+            <span class="close-btn">✕</span>
+            <span class="title">Boleto Electrónico</span>
+            <span class="logo">viagogo</span>
+        </div>
+
+        <!-- Contenido -->
+        <div class="ticket-content">
+            <div class="ticket-card">
+                <!-- Barra de Estado -->
+                <div class="status-bar">● Entrada Válida y Confirmada</div>
+
+                <!-- Detalles -->
+                <div class="event-details">
+                    <div class="event-title">CMLL Lucha Libre</div>
+                    <div class="event-venue">Arena Puebla</div>
+                    <div class="event-date">Lunes, 1 de junio | 21:00 h</div>
+                </div>
+
+                <!-- Distribución Genérica de Asientos -->
+                <div class="seating-grid">
+                    <div class="grid-item">
+                        <span class="grid-label">Zona</span>
+                        <span class="grid-value">RINGB3</span>
+                    </div>
+                    <div class="grid-item">
+                        <span class="grid-label">Fila</span>
+                        <span class="grid-value">7</span>
+                    </div>
+                    <div class="grid-item">
+                        <span class="grid-value" style="color: var(--viagogo-green);">24</span>
+                        <span class="grid-label">Asiento</span>
+                    </div>
+                </div>
+
+                <!-- Área del QR Dinámico -->
+                <div class="qr-section">
+                    <div class="qr-wrapper">
+                        <!-- Barra de escaneo animada -->
+                        <div class="scan-bar"></div>
+                        <!-- Contenedor del código QR -->
+                        <div id="qrcode"></div>
+                    </div>
+                    <div class="timer-text">El código de barras se actualiza cada <span id="countdown">15</span>s</div>
+                </div>
+            </div>
+
+            <!-- Footer con aviso de seguridad -->
+            <div class="ticket-footer">
+                <div class="security-notice">
+                    <svg width="12" height="12" viewBox="0 0 24 24" fill="currentColor"><path d="M18 8h-1V6c0-2.76-2.24-5-5-5S7 3.24 7 6v2H6c-1.1 0-2 .9-2 2v10c0 1.1.9 2 2 2h12c1.1 0 2-.9 2-2V10c0-1.1-.9-2-2-2zm-6 9c-1.1 0-2-.9-2-2s.9-2 2-2 2 .9 2 2-.9 2-2 2zm3.1-9H8.9V6c0-1.71 1.39-3.1 3.1-3.1 1.71 0 3.1 1.39 3.1 3.1v2z"/></svg>
+                    Acceso Seguro Viagogo
+                </div>
+                <p>Muestra este código en la entrada del recinto desde tu celular.</p>
+                <p style="margin-top: 5px; font-size: 10px;">ID Orden: VG-94827164-MX</p>
+            </div>
+        </div>
+    </div>
+
+    <!-- Script de control del código QR y temporizador -->
+    <script>
+        // Instancia base del QR
+        const qrContainer = document.getElementById("qrcode");
+        const countdownElement = document.getElementById("countdown");
+        
+        let qrcode = new QRCode(qrContainer, {
+            text: "Viagogo-SecureToken-Init-" + Math.random(),
+            width: 200,
+            height: 200,
+            colorDark : "#000000",
+            colorLight : "#ffffff",
+            correctLevel : QRCode.CorrectLevel.H
+        });
+
+        // Función para refrescar el QR con datos dinámicos simulados
+        function refreshQRCode() {
+            // Genera un token alfa-numérico aleatorio que simula la clave dinámica
+            const dynamicToken = "VG-" + Math.random().toString(36).substring(2, 15).toUpperCase() + "-" + Date.now();
+            qrcode.clear();
+            qrcode.makeCode(dynamicToken);
+        }
+
+        // Sistema de temporizador dinámico (Cada 15 segundos)
+        let timeLeft = 15;
+        setInterval(() => {
+            timeLeft--;
+            countdownElement.textContent = timeLeft;
+            
+            if (timeLeft <= 0) {
+                refreshQRCode();
+                timeLeft = 15; // Reinicia la cuenta regresiva
+            }
+        }, 1000);
+
+        // Generar el primer QR real al cargar la página
+        refreshQRCode();
+    </script>
+</body>
+</html>
